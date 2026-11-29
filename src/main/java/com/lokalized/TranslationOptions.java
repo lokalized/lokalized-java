@@ -258,7 +258,7 @@ public final class TranslationOptions {
 
 		TranslationOptions translationOptions = (TranslationOptions) other;
 		return Objects.equals(locale, translationOptions.locale)
-				&& Objects.equals(languageRanges, translationOptions.languageRanges)
+				&& ParsedLanguageRanges.samePreferences(languageRanges, translationOptions.languageRanges)
 				&& Objects.equals(bidiIsolation, translationOptions.bidiIsolation)
 				&& Objects.equals(translationFailureHandler, translationOptions.translationFailureHandler)
 				&& Objects.equals(translationFallbackPolicy, translationOptions.translationFallbackPolicy)
@@ -272,7 +272,8 @@ public final class TranslationOptions {
 	 */
 	@Override
 	public int hashCode() {
-		int hash = Objects.hash(locale, languageRanges, bidiIsolation, translationFailureHandler, translationFallbackPolicy);
+		int hash = Objects.hash(locale, ParsedLanguageRanges.preferencesHash(languageRanges), bidiIsolation,
+				translationFailureHandler, translationFallbackPolicy);
 		return translationFallbackObserver == null ? hash : 31 * hash + translationFallbackObserver.hashCode();
 	}
 
@@ -284,12 +285,7 @@ public final class TranslationOptions {
 			throw new IllegalArgumentException(Diagnostics.format("At most %d language ranges are supported, but received %d",
 					LocaleMatcher.MAXIMUM_LANGUAGE_RANGES, languageRanges.size()));
 
-		List<@NonNull LanguageRange> copy = new ArrayList<>(languageRanges.size());
-
-		for (LanguageRange languageRange : languageRanges)
-			copy.add(requireNonNull(languageRange));
-
-		return Collections.unmodifiableList(copy);
+		return ParsedLanguageRanges.snapshot(languageRanges);
 	}
 
 	/**

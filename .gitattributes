@@ -1,1 +1,2 @@
 examples/android/gradlew.bat text eol=crlf
+src/test/resources/*-v*.json text eol=lf

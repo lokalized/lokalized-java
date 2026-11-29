@@ -1,0 +1,132 @@
+{
+  "formatVersion": 1,
+  "profileID": "locale-alias-selection-v1",
+  "profileVersion": "1.0.0",
+  "key": "K",
+  "cases": [
+    {
+      "id": "alias-selection.regional",
+      "requestedLocale": "ro-MD",
+      "fallbackLocale": "fr",
+      "catalogs": {
+        "ron-MD": {
+          "K": "Translation from ron-MD"
+        },
+        "mo-MD": {
+          "K": "Translation from mo-MD"
+        },
+        "fr": {
+          "K": "Translation from fr"
+        }
+      },
+      "tiebreakerLocalesByLanguageCode": {
+        "ro": [
+          "ron-MD",
+          "mo-MD"
+        ]
+      },
+      "expected": {
+        "matchedLocale": "ron-MD",
+        "matchType": "canonical",
+        "translation": "Translation from ron-MD",
+        "directAttemptedLocales": [
+          "ron-MD"
+        ]
+      }
+    },
+    {
+      "id": "alias-selection.deprecated",
+      "requestedLocale": "mo-MD",
+      "fallbackLocale": "fr",
+      "catalogs": {
+        "ron-MD": {
+          "K": "Translation from ron-MD"
+        },
+        "ro-MD": {
+          "K": "Translation from ro-MD"
+        },
+        "fr": {
+          "K": "Translation from fr"
+        }
+      },
+      "tiebreakerLocalesByLanguageCode": {
+        "ro": [
+          "ron-MD",
+          "ro-MD"
+        ]
+      },
+      "expected": {
+        "matchedLocale": "ron-MD",
+        "matchType": "canonical",
+        "translation": "Translation from ron-MD",
+        "directAttemptedLocales": [
+          "ron-MD"
+        ]
+      }
+    },
+    {
+      "id": "alias-selection.bare",
+      "requestedLocale": "ro",
+      "fallbackLocale": "fr",
+      "catalogs": {
+        "ron": {
+          "K": "Translation from ron"
+        },
+        "mo": {
+          "K": "Translation from mo"
+        },
+        "fr": {
+          "K": "Translation from fr"
+        }
+      },
+      "tiebreakerLocalesByLanguageCode": {
+        "ro": [
+          "ron",
+          "mo"
+        ]
+      },
+      "expected": {
+        "matchedLocale": "ron",
+        "matchType": "canonical",
+        "translation": "Translation from ron",
+        "directAttemptedLocales": [
+          "ron"
+        ]
+      }
+    },
+    {
+      "id": "alias-selection.exact",
+      "requestedLocale": "ro-MD",
+      "fallbackLocale": "fr",
+      "catalogs": {
+        "ron-MD": {
+          "K": "Translation from ron-MD"
+        },
+        "mo-MD": {
+          "K": "Translation from mo-MD"
+        },
+        "ro-MD": {
+          "K": "Translation from ro-MD"
+        },
+        "fr": {
+          "K": "Translation from fr"
+        }
+      },
+      "tiebreakerLocalesByLanguageCode": {
+        "ro": [
+          "ron-MD",
+          "mo-MD",
+          "ro-MD"
+        ]
+      },
+      "expected": {
+        "matchedLocale": "ro-MD",
+        "matchType": "exact",
+        "translation": "Translation from ro-MD",
+        "directAttemptedLocales": [
+          "ro-MD"
+        ]
+      }
+    }
+  ]
+}

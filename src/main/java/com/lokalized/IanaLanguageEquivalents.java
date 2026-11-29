@@ -154,6 +154,7 @@ final class IanaLanguageEquivalents {
 			normalized = normalized.substring("accept-language:".length());
 
 		List<LanguageRange> list = new ArrayList<>();
+		Map<String, String> aliasSources = new HashMap<>();
 		Set<String> seen = new LinkedHashSet<>();
 
 		for (String member : normalized.split(",")) {
@@ -194,11 +195,13 @@ final class IanaLanguageEquivalents {
 			seen.add(range);
 
 			for (String equivalent : expansionsFor(range))
-				if (seen.add(equivalent))
+				if (seen.add(equivalent)) {
 					list.add(index + 1, new LanguageRange(equivalent, weight));
+					aliasSources.put(equivalent, range);
+				}
 		}
 
-		return Collections.unmodifiableList(list);
+		return ParsedLanguageRanges.of(list, aliasSources);
 	}
 
 

@@ -2,10 +2,31 @@
 
 All notable changes to Lokalized will be documented in this file.
 
-## Unreleased
+## 3.1.3 - 2026-11-28
 
 ### Fixed
 
+- Locale negotiation and direct message lookup now agree on the nearest available
+  parent catalog. For example, an `en-AU` request with `eng-001` and `en` catalogs
+  selects `eng-001` on both paths. An exact `en-001` catalog takes precedence
+  when present.
+- Canonical-equivalent catalogs for the requested locale follow the configured
+  tiebreaker even when one spelling is also an IANA alias. With `ron-MD` before
+  `mo-MD`, both paths use `ron-MD` for `ro-MD`. A registered `ro-MD` wins first.
+- Parent aliases preserve the region and script supplied by the caller. For
+  example, with `fa` and `fa-AF` catalogs, a direct lookup for `prs-GB` now
+  returns the translation from `fa`. A request for bare `prs` still selects `fa-AF`.
+- Direct lookups and negotiated lookups prefer a structurally matching region or
+  script among likely-script candidates. A request for `zh-HK` with `zh-TW`
+  and `zh-Hant-HK` loaded uses the Hong Kong catalog first.
+- Header aliases share their originating preference position. A parsed
+  `iw-GB` request selects `he-GB` before `he`. Passing the parser’s list to
+  translation options preserves this behavior. Newly constructed lists retain
+  individual range positions and quality exclusions. Serialized
+  `LocaleMatchResult` values now retain that grouping when their ranges are
+  reused. Results written by earlier releases retain their original range order.
+- On JDK 9 and 11, hashing a language range before constructing a match result
+  or comparing translation options now preserves range-and-weight equality.
 - Repair a surrogate pair split by catalog diagnostic truncation with U+FFFD before
   the ellipsis, preserving the existing UTF-16 caps. The shared diagnostic-text
   profile 1.1.0 supplies 18 independently specified public-parser cases. No runtime

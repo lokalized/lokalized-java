@@ -1,0 +1,195 @@
+{
+  "formatVersion": 1,
+  "profileID": "locale-selection-v1",
+  "profileVersion": "1.0.0",
+  "key": "K",
+  "cases": [
+    {
+      "id": "selection.english-structural",
+      "requestedLocale": "en-AU",
+      "fallbackLocale": "fr",
+      "catalogs": {
+        "en-US": {
+          "K": "Translation from en-US"
+        },
+        "en-Latn-AU": {
+          "K": "Translation from en-Latn-AU"
+        },
+        "fr": {
+          "K": "Translation from fr"
+        }
+      },
+      "tiebreakerLocalesByLanguageCode": {
+        "en": [
+          "en-US",
+          "en-Latn-AU"
+        ]
+      },
+      "expected": {
+        "matchedLocale": "en-Latn-AU",
+        "matchType": "likely-subtag",
+        "translation": "Translation from en-Latn-AU",
+        "directAttemptedLocales": [
+          "en-AU",
+          "en-001",
+          "en",
+          "en-Latn-AU"
+        ]
+      }
+    },
+    {
+      "id": "selection.chinese-structural",
+      "requestedLocale": "zh-HK",
+      "fallbackLocale": "fr",
+      "catalogs": {
+        "zh-TW": {
+          "K": "Translation from zh-TW"
+        },
+        "zh-Hant-HK": {
+          "K": "Translation from zh-Hant-HK"
+        },
+        "fr": {
+          "K": "Translation from fr"
+        }
+      },
+      "tiebreakerLocalesByLanguageCode": {
+        "zh": [
+          "zh-TW",
+          "zh-Hant-HK"
+        ]
+      },
+      "expected": {
+        "matchedLocale": "zh-Hant-HK",
+        "matchType": "likely-subtag",
+        "translation": "Translation from zh-Hant-HK",
+        "directAttemptedLocales": [
+          "zh-HK",
+          "zh-Hant-HK"
+        ]
+      }
+    },
+    {
+      "id": "selection.spanish-structural",
+      "requestedLocale": "es-MX",
+      "fallbackLocale": "fr",
+      "catalogs": {
+        "es-ES": {
+          "K": "Translation from es-ES"
+        },
+        "es-Latn-MX": {
+          "K": "Translation from es-Latn-MX"
+        },
+        "fr": {
+          "K": "Translation from fr"
+        }
+      },
+      "tiebreakerLocalesByLanguageCode": {
+        "es": [
+          "es-ES",
+          "es-Latn-MX"
+        ]
+      },
+      "expected": {
+        "matchedLocale": "es-Latn-MX",
+        "matchType": "likely-subtag",
+        "translation": "Translation from es-Latn-MX",
+        "directAttemptedLocales": [
+          "es-MX",
+          "es-419",
+          "es",
+          "es-Latn-MX"
+        ]
+      }
+    },
+    {
+      "id": "selection.hebrew-header",
+      "requestedLocale": "iw-GB",
+      "fallbackLocale": "fr",
+      "catalogs": {
+        "he": {
+          "K": "Translation from he"
+        },
+        "he-GB": {
+          "K": "Translation from he-GB"
+        },
+        "fr": {
+          "K": "Translation from fr"
+        }
+      },
+      "tiebreakerLocalesByLanguageCode": {
+        "he": [
+          "he",
+          "he-GB"
+        ]
+      },
+      "expected": {
+        "matchedLocale": "he-GB",
+        "matchType": "exact",
+        "translation": "Translation from he-GB",
+        "directAttemptedLocales": [
+          "he-GB"
+        ]
+      }
+    },
+    {
+      "id": "selection.indonesian-header",
+      "requestedLocale": "in-GB",
+      "fallbackLocale": "fr",
+      "catalogs": {
+        "id": {
+          "K": "Translation from id"
+        },
+        "id-GB": {
+          "K": "Translation from id-GB"
+        },
+        "fr": {
+          "K": "Translation from fr"
+        }
+      },
+      "tiebreakerLocalesByLanguageCode": {
+        "id": [
+          "id",
+          "id-GB"
+        ]
+      },
+      "expected": {
+        "matchedLocale": "id-GB",
+        "matchType": "exact",
+        "translation": "Translation from id-GB",
+        "directAttemptedLocales": [
+          "id-GB"
+        ]
+      }
+    },
+    {
+      "id": "selection.yiddish-header",
+      "requestedLocale": "ji-GB",
+      "fallbackLocale": "fr",
+      "catalogs": {
+        "yi": {
+          "K": "Translation from yi"
+        },
+        "yi-GB": {
+          "K": "Translation from yi-GB"
+        },
+        "fr": {
+          "K": "Translation from fr"
+        }
+      },
+      "tiebreakerLocalesByLanguageCode": {
+        "yi": [
+          "yi",
+          "yi-GB"
+        ]
+      },
+      "expected": {
+        "matchedLocale": "yi-GB",
+        "matchType": "exact",
+        "translation": "Translation from yi-GB",
+        "directAttemptedLocales": [
+          "yi-GB"
+        ]
+      }
+    }
+  ]
+}

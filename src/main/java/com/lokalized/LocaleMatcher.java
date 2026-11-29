@@ -31,6 +31,10 @@ import java.util.Locale.LanguageRange;
  * configured tiebreakers determine which locale wins. Unmatched, root, and undetermined requests resolve to the
  * configured fallback locale when using {@code bestMatchFor(...)}. The strict {@code matchFor(...)} methods represent
  * the same state as an unmatched {@link LocaleMatchResult} instead of manufacturing a match.
+ * Each parent candidate is considered in order: its exact tag wins before its canonical equivalents, and both
+ * are considered before advancing to the next parent. Configured tiebreakers order equivalent catalogs.
+ * Equivalent parent identities must belong to the fully canonicalized request's ancestry, so a stripped
+ * alias cannot restore a default region or script overridden by the request. Raw exact parents remain eligible.
  * <p>
  * Non-bare wildcard language ranges use RFC 4647 extended filtering only; they are not broadened through
  * CLDR, likely-subtag, or primary-language heuristics, and successful results report
@@ -152,6 +156,11 @@ public interface LocaleMatcher {
 	 * ({@link LanguageRangeEquivalents#IANA_REGISTRY}), so the equivalents it adds are the same on every JDK, where
 	 * {@link LanguageRange#parse(String)} uses the running JDK's table. A {@link Strings} instance uses the source
 	 * configured with {@link Strings.Builder#languageRangeEquivalents(LanguageRangeEquivalents)}.
+	 * <p>
+	 * Pass the returned immutable list directly to the matcher or to {@link TranslationOptions#forLanguageRanges(List)}
+	 * to preserve each generated spelling's originating header preference. For example, {@code iw-GB} can generate
+	 * {@code he-gb} and select a supported {@code he-GB} catalog ahead of a generic {@code he} catalog. A newly
+	 * constructed list (including a copy of this list) expresses independent range positions.
 	 * <p>
 	 * Unlike {@link #bestMatchForAcceptLanguage(String)}, this method is strict: it applies no length limit, rejects an
 	 * empty value, horizontal tabs, and empty list elements other than trailing ones instead of normalizing them, and

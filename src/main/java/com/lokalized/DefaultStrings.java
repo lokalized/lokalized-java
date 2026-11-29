@@ -1629,7 +1629,9 @@ class DefaultStrings implements Strings {
 	@Override
 	public List<@NonNull LanguageRange> parseLanguageRanges(@NonNull String ranges) {
 		requireNonNull(ranges);
-		return parseLanguageRanges(ranges, getLanguageRangeEquivalents());
+		if (getLanguageRangeEquivalents() == LanguageRangeEquivalents.JDK)
+			return ParsedLanguageRanges.parseWithJdk(ranges);
+		return IanaLanguageEquivalents.parse(ranges);
 	}
 
 	@NonNull
@@ -1648,12 +1650,7 @@ class DefaultStrings implements Strings {
 			throw new IllegalArgumentException(format("At most %d language ranges are supported, but received %d",
 					LocaleMatcher.MAXIMUM_LANGUAGE_RANGES, languageRanges.size()));
 
-		List<@NonNull LanguageRange> requestedLanguageRanges = new ArrayList<>(languageRanges.size());
-
-		for (LanguageRange languageRange : languageRanges)
-			requestedLanguageRanges.add(requireNonNull(languageRange));
-
-		requestedLanguageRanges = Collections.unmodifiableList(requestedLanguageRanges);
+		List<@NonNull LanguageRange> requestedLanguageRanges = ParsedLanguageRanges.snapshot(languageRanges);
 
 		if (requestedLanguageRanges.isEmpty())
 			return noLocaleMatch(requestedLanguageRanges);
@@ -1724,6 +1721,12 @@ class DefaultStrings implements Strings {
 					members[memberIndex].range.equalsIgnoreCase(representative.semanticRange))
 				semanticMemberIndicesByRepresentative[representativeIndex] = memberIndex;
 		}
+
+		Map<String, String> aliasSources = ParsedLanguageRanges.aliasSourcesOf(languageRanges);
+		Map<String, Integer> indicesByRange = new HashMap<>();
+		if (!aliasSources.isEmpty())
+			for (int index = 0; index < memberCount; ++index)
+				indicesByRange.put(members[index].range, index);
 
 		// Classify every (locale, member) relationship once; every later phase is a pure pass over these cells.
 		// Parser-added aliases remain interchangeable for exact and direct structural matches. Derived CLDR/canonical
@@ -1868,11 +1871,11 @@ class DefaultStrings implements Strings {
 
 			governorMemberIndexByLocale[localeIndex] = bestMemberIndex;
 			governorWeightByLocale[localeIndex] = effectiveWeight;
-			// Syntactic alias matches select at the member's own position; semantic and derived matches select at the
-			// group's first-member position so an interleaved equal-weight range cannot outrank the group.
-			selectionIndexByLocale[localeIndex] = semanticMember || !bestSpecificity.isSyntactic()
-					? representativeIndex
-					: bestMemberIndex;
+			// A parser-added spelling serves at its originating header preference. Independently
+			// supplied syntactic members keep their own positions.
+			int index = semanticMember ? representativeIndex : bestMemberIndex;
+			String source = aliasSources.get(members[index].range);
+			selectionIndexByLocale[localeIndex] = source == null ? index : indicesByRange.get(source);
 			highestEffectiveWeight = Math.max(highestEffectiveWeight, effectiveWeight);
 		}
 
@@ -1926,10 +1929,13 @@ class DefaultStrings implements Strings {
 					return localeMatch(locale, members, governorMemberIndexByLocale, governorWeightByLocale,
 							requestedLanguageRanges);
 
-			// A Java 9 parser may omit an IANA alias that newer runtimes materialize as a later exact member.
+			// Keep a recognized identity that materializes as this exact Java Locale (zh-cmn -> cmn)
+			// or belongs to another CLDR class. Other canonical aliases share the direct lookup tiebreaker.
 			for (Locale locale : languageRangeLocales)
 				for (String identity : member.identities)
-					if (!identity.equalsIgnoreCase(range) && locale.toLanguageTag().equalsIgnoreCase(identity))
+					if (!identity.equalsIgnoreCase(range) && locale.toLanguageTag().equalsIgnoreCase(identity)
+							&& (member.canonicalRange == null || identity.equalsIgnoreCase(Locale.forLanguageTag(range).toLanguageTag())
+							|| !CldrLocaleData.canonicalLanguageTag(identity).equalsIgnoreCase(member.canonicalRange)))
 						return localeMatch(locale, members, governorMemberIndexByLocale, governorWeightByLocale,
 								requestedLanguageRanges);
 
@@ -2163,9 +2169,11 @@ class DefaultStrings implements Strings {
 			return new LanguageRangeSpecificity(LanguageRangeMatchCategory.CANONICAL, member.semanticDepth, 0);
 
 		String[] fallbackChainCanonicalTags = requireNonNull(member.fallbackChainCanonicalTags);
+		String[] fallbackChainLanguageTags = requireNonNull(member.fallbackChainLanguageTags);
 
 		for (int index = 0; index < fallbackChainCanonicalTags.length; ++index)
-			if (localeStatics.canonicalTag.equalsIgnoreCase(fallbackChainCanonicalTags[index]))
+			if (localeStatics.languageTag.equalsIgnoreCase(fallbackChainLanguageTags[index]) ||
+					localeStatics.canonicalTag.equalsIgnoreCase(fallbackChainCanonicalTags[index]))
 				return new LanguageRangeSpecificity(LanguageRangeMatchCategory.CLDR_FALLBACK, member.semanticDepth, index);
 
 		@Nullable String availableLanguageScript = localeStatics.undetermined ? null : localeStatics.likelyLanguageScript;
@@ -2606,6 +2614,7 @@ class DefaultStrings implements Strings {
 	private List<@NonNull LocaleFallbackCandidate> localeFallbackCandidates(@NonNull Locale locale) {
 		requireNonNull(locale);
 
+		Set<String> canonicalFallbackTags = canonicalFallbackTagsFor(locale);
 		LinkedHashSet<@NonNull Locale> candidates = new LinkedHashSet<>();
 		candidates.addAll(CldrLocaleData.fallbackLocalesFor(locale));
 		lookupMatchByLikelySubtag(locale.toLanguageTag(), sortedSupportedLocales).ifPresent(candidates::add);
@@ -2622,7 +2631,7 @@ class DefaultStrings implements Strings {
 		Map<@NonNull Locale, @NonNull LocaleFallbackCandidate> candidatesByAttemptedLocale = new LinkedHashMap<>();
 
 		for (Locale candidate : candidates) {
-			@Nullable LocalizedStringsMatch localizedStringsMatch = localizedStringsFor(candidate);
+			@Nullable LocalizedStringsMatch localizedStringsMatch = localizedStringsFor(candidate, canonicalFallbackTags);
 			Locale attemptedLocale = localizedStringsMatch == null ? candidate : localizedStringsMatch.getLocale();
 			@Nullable Map<@NonNull String, @NonNull LocalizedString> localizedStrings =
 					localizedStringsMatch == null ? null : localizedStringsMatch.getLocalizedStrings();
@@ -2634,13 +2643,18 @@ class DefaultStrings implements Strings {
 	}
 
 	@Nullable
-	private LocalizedStringsMatch localizedStringsFor(@NonNull Locale locale) {
+	private LocalizedStringsMatch localizedStringsFor(@NonNull Locale locale,
+			@NonNull Set<@NonNull String> canonicalFallbackTags) {
 		requireNonNull(locale);
+		requireNonNull(canonicalFallbackTags);
 
 		@Nullable Map<@NonNull String, @NonNull LocalizedString> localizedStrings = getLocalizedStringsByKeyByLocale().get(locale);
 
 		if (localizedStrings != null)
 			return new LocalizedStringsMatch(locale, localizedStrings);
+
+		if (!canonicalFallbackTags.contains(CldrLocaleData.canonicalLanguageTag(locale.toLanguageTag())))
+			return null;
 
 		List<@NonNull Locale> equivalentLocales = getLocalizedStringsByKeyByLocale().keySet().stream()
 				.filter(candidate -> CldrLocaleData.equivalent(candidate, locale))
@@ -2664,7 +2678,9 @@ class DefaultStrings implements Strings {
 		if (range.contains("*"))
 			return Optional.empty();
 
-		List<@NonNull Locale> fallbackLocales = CldrLocaleData.fallbackLocalesFor(Locale.forLanguageTag(range));
+		Locale requested = Locale.forLanguageTag(range);
+		List<@NonNull Locale> fallbackLocales = CldrLocaleData.fallbackLocalesFor(requested);
+		Set<String> canonicalFallbackTags = canonicalFallbackTagsFor(requested);
 
 		for (Locale candidateLocale : fallbackLocales) {
 			String candidateTag = candidateLocale.toLanguageTag();
@@ -2672,9 +2688,12 @@ class DefaultStrings implements Strings {
 			for (Locale locale : availableLocales)
 				if (locale.toLanguageTag().equalsIgnoreCase(candidateTag))
 					return Optional.of(locale);
-		}
 
-		for (Locale candidateLocale : fallbackLocales) {
+			// Resolve the nearest candidate completely before advancing to its parent. An alias of en-001,
+			// for example, must satisfy en-AU's en-001 fallback before a farther exact en catalog can win.
+			if (!canonicalFallbackTags.contains(CldrLocaleData.canonicalLanguageTag(candidateTag)))
+				continue;
+
 			List<@NonNull Locale> equivalentMatches = availableLocales.stream()
 					.filter(locale -> CldrLocaleData.equivalent(locale, candidateLocale))
 					.collect(Collectors.toList());
@@ -2686,6 +2705,21 @@ class DefaultStrings implements Strings {
 		}
 
 		return Optional.empty();
+	}
+
+	/**
+	 * Canonicalize the full request before deriving identities eligible for equivalent-parent lookup. Rewriting a
+	 * stripped raw ancestor can otherwise restore an alias's default region or script that the request overrode:
+	 * prs-GB means fa-GB, so the raw ancestor prs must not donate AF and select fa-AF before fa. Raw exact catalogs
+	 * remain eligible independently of this set.
+	 */
+	@NonNull
+	private static Set<@NonNull String> canonicalFallbackTagsFor(@NonNull Locale requestedLocale) {
+		String canonicalTag = CldrLocaleData.canonicalLanguageTag(requestedLocale.toLanguageTag());
+		Set<String> canonicalTags = new HashSet<>();
+		for (Locale candidate : CldrLocaleData.fallbackLocalesFor(Locale.forLanguageTag(canonicalTag)))
+			canonicalTags.add(CldrLocaleData.canonicalLanguageTag(candidate.toLanguageTag()));
+		return canonicalTags;
 	}
 
 	@NonNull
@@ -2747,6 +2781,21 @@ class DefaultStrings implements Strings {
 
 		if (matchingLocales.size() == 1)
 			return Optional.of(matchingLocales.get(0));
+
+		// Retain the requested region/script before applying ties between likely-script siblings.
+		if (range.contains("-")) {
+			String[] raw = range.split("-");
+			String[] canonical = CldrLocaleData.canonicalLanguageTag(range).split("-");
+			List<Locale> structural = new ArrayList<>();
+			for (Locale candidate : matchingLocales) {
+				String tag = candidate.toLanguageTag();
+				if (structurallyMatches(raw, tag.split("-")) ||
+						structurallyMatches(canonical, CldrLocaleData.canonicalLanguageTag(tag).split("-")))
+					structural.add(candidate);
+			}
+			if (!structural.isEmpty())
+				matchingLocales = structural;
+		}
 
 		String primary = normalizedLanguageCode(range.split("-")[0]);
 		Optional<@NonNull Locale> tiebreakerMatch = lookupMatchByTiebreakers(primary, matchingLocales);
@@ -3179,6 +3228,7 @@ class DefaultStrings implements Strings {
 		@Nullable private final String canonicalRange;
 		@Nullable private final String[] canonicalRangeSubtags;
 		@Nullable private final String[] fallbackChainCanonicalTags;
+		@Nullable private final String[] fallbackChainLanguageTags;
 		@Nullable private final String requestedLikelyLanguageScript;
 		@Nullable private final String requestedPrimary;
 
@@ -3209,15 +3259,23 @@ class DefaultStrings implements Strings {
 				this.canonicalRange = canonicalRange;
 				this.canonicalRangeSubtags = canonicalRange.split("-");
 
-				List<@NonNull Locale> fallbackLocales =
-						CldrLocaleData.fallbackLocalesFor(Locale.forLanguageTag(semanticRange));
+				Locale requested = Locale.forLanguageTag(semanticRange);
+				List<@NonNull Locale> fallbackLocales = CldrLocaleData.fallbackLocalesFor(requested);
 				String[] fallbackChainCanonicalTags = new String[fallbackLocales.size()];
+				String[] fallbackChainLanguageTags = new String[fallbackLocales.size()];
+				Set<String> canonicalFallbackTags = canonicalFallbackTagsFor(requested);
 
-				for (int index = 0; index < fallbackChainCanonicalTags.length; ++index)
-					fallbackChainCanonicalTags[index] =
-							CldrLocaleData.canonicalLanguageTag(fallbackLocales.get(index).toLanguageTag());
+				for (int index = 0; index < fallbackChainCanonicalTags.length; ++index) {
+					String tag = fallbackLocales.get(index).toLanguageTag();
+					fallbackChainLanguageTags[index] = tag;
+					String canonicalTag = CldrLocaleData.canonicalLanguageTag(tag);
+					// An ineligible alias may still match its raw tag. Leave its canonical slot empty.
+					if (canonicalFallbackTags.contains(canonicalTag))
+						fallbackChainCanonicalTags[index] = canonicalTag;
+				}
 
 				this.fallbackChainCanonicalTags = fallbackChainCanonicalTags;
+				this.fallbackChainLanguageTags = fallbackChainLanguageTags;
 				this.requestedLikelyLanguageScript =
 						CldrLocaleData.languageScriptForLikelySubtag(semanticRange).orElse(null);
 				this.requestedPrimary = normalizedLanguageCode(semanticRange.split("-")[0]);
@@ -3226,6 +3284,7 @@ class DefaultStrings implements Strings {
 				this.canonicalRange = null;
 				this.canonicalRangeSubtags = null;
 				this.fallbackChainCanonicalTags = null;
+				this.fallbackChainLanguageTags = null;
 				this.requestedLikelyLanguageScript = null;
 				this.requestedPrimary = null;
 			}

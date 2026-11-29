@@ -28,6 +28,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Locale.LanguageRange;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -37,7 +38,8 @@ import static java.util.Objects.requireNonNull;
 /**
  * Strict, immutable diagnostic result for locale negotiation.
  * <p>
- * This value supports Java serialization, including its requested {@link LanguageRange} values.
+ * This value supports Java serialization, including its requested {@link LanguageRange} values
+ * and the originating preferences of parser-generated aliases.
  *
  * @author <a href="https://revetkn.com">Mark Allen</a>
  * @since 3.0.0
@@ -87,13 +89,7 @@ public final class LocaleMatchResult implements Serializable {
 			throw new IllegalArgumentException(format("At most %d language ranges are supported, but received %d",
 					LocaleMatcher.MAXIMUM_LANGUAGE_RANGES, requestedLanguageRanges.size()));
 
-		List<@NonNull LanguageRange> requestedLanguageRangeCopy =
-				new ArrayList<>(requestedLanguageRanges.size());
-
-		for (LanguageRange requestedLanguageRange : requestedLanguageRanges)
-			requestedLanguageRangeCopy.add(requireNonNull(requestedLanguageRange));
-
-		this.requestedLanguageRanges = Collections.unmodifiableList(requestedLanguageRangeCopy);
+		this.requestedLanguageRanges = ParsedLanguageRanges.snapshot(requestedLanguageRanges);
 		this.locale = locale == null ? null : LocaleUtils.requireWellFormed(locale, "Selected locale");
 		this.languageRange = languageRange;
 		this.effectiveWeight = effectiveWeight;
@@ -105,7 +101,7 @@ public final class LocaleMatchResult implements Serializable {
 
 		if (locale != null && (languageRange == null || effectiveWeight == null || matchType == LocaleMatchType.NONE))
 			throw new IllegalArgumentException("A matched locale result requires a range, weight, and non-NONE match type");
-		if (languageRange != null && !requestedLanguageRangeCopy.contains(languageRange))
+		if (languageRange != null && ParsedLanguageRanges.indexOfRange(this.requestedLanguageRanges, languageRange) < 0)
 			throw new IllegalArgumentException("The matched language range must be present in requested language ranges");
 
 		if (effectiveWeight != null && (!Double.isFinite(effectiveWeight) || effectiveWeight <= 0.0 || effectiveWeight > 1.0))
@@ -222,9 +218,9 @@ public final class LocaleMatchResult implements Serializable {
 		if (!(object instanceof LocaleMatchResult))
 			return false;
 		LocaleMatchResult that = (LocaleMatchResult) object;
-		return Objects.equals(requestedLanguageRanges, that.requestedLanguageRanges)
+		return ParsedLanguageRanges.samePreferences(requestedLanguageRanges, that.requestedLanguageRanges)
 				&& Objects.equals(locale, that.locale)
-				&& Objects.equals(languageRange, that.languageRange)
+				&& ParsedLanguageRanges.sameRange(languageRange, that.languageRange)
 				&& Objects.equals(effectiveWeight, that.effectiveWeight)
 				&& matchType == that.matchType
 				&& Objects.equals(fallbackLocale, that.fallbackLocale)
@@ -233,8 +229,8 @@ public final class LocaleMatchResult implements Serializable {
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(requestedLanguageRanges, locale, languageRange, effectiveWeight, matchType, fallbackLocale,
-				consideredLocales);
+		return Objects.hash(ParsedLanguageRanges.preferencesHash(requestedLanguageRanges), locale,
+				ParsedLanguageRanges.rangeHash(languageRange), effectiveWeight, matchType, fallbackLocale, consideredLocales);
 	}
 
 	@Override
@@ -269,6 +265,7 @@ public final class LocaleMatchResult implements Serializable {
 
 		@NonNull private final String[] requestedLanguageRanges;
 		@NonNull private final double[] requestedLanguageRangeWeights;
+		private final @Nullable String @Nullable [] requestedLanguageRangeSources;
 		@Nullable private final Locale locale;
 		private final int languageRangeIndex;
 		@Nullable private final Double effectiveWeight;
@@ -280,16 +277,20 @@ public final class LocaleMatchResult implements Serializable {
 			int requestedLanguageRangeCount = localeMatchResult.requestedLanguageRanges.size();
 			this.requestedLanguageRanges = new String[requestedLanguageRangeCount];
 			this.requestedLanguageRangeWeights = new double[requestedLanguageRangeCount];
+			Map<String, String> sources = ParsedLanguageRanges.aliasSourcesOf(localeMatchResult.requestedLanguageRanges);
+			this.requestedLanguageRangeSources = sources.isEmpty() ? null : new String[requestedLanguageRangeCount];
 
 			for (int index = 0; index < requestedLanguageRangeCount; ++index) {
 				LanguageRange requestedLanguageRange = localeMatchResult.requestedLanguageRanges.get(index);
 				this.requestedLanguageRanges[index] = requestedLanguageRange.getRange();
 				this.requestedLanguageRangeWeights[index] = requestedLanguageRange.getWeight();
+				if (requestedLanguageRangeSources != null)
+					requestedLanguageRangeSources[index] = sources.get(requestedLanguageRange.getRange());
 			}
 
 			this.locale = localeMatchResult.locale;
 			this.languageRangeIndex = localeMatchResult.languageRange == null ? -1
-					: localeMatchResult.requestedLanguageRanges.indexOf(localeMatchResult.languageRange);
+					: ParsedLanguageRanges.indexOfRange(localeMatchResult.requestedLanguageRanges, localeMatchResult.languageRange);
 			this.effectiveWeight = localeMatchResult.effectiveWeight;
 			this.matchType = localeMatchResult.matchType;
 			this.fallbackLocale = localeMatchResult.fallbackLocale;
@@ -315,7 +316,8 @@ public final class LocaleMatchResult implements Serializable {
 				if (languageRangeIndex >= 0)
 					reconstructedLanguageRange = reconstructedLanguageRanges.get(languageRangeIndex);
 
-				return new LocaleMatchResult(reconstructedLanguageRanges, locale, reconstructedLanguageRange,
+				return new LocaleMatchResult(ParsedLanguageRanges.restore(reconstructedLanguageRanges, requestedLanguageRangeSources),
+						locale, reconstructedLanguageRange,
 						effectiveWeight, matchType, fallbackLocale, ImmutableCollections.listOf(consideredLocales));
 			} catch (RuntimeException exception) {
 				InvalidObjectException invalidObjectException =

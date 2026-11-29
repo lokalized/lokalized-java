@@ -1,0 +1,353 @@
+{
+  "formatVersion": 1,
+  "profileID": "locale-fallback-order-v1",
+  "profileVersion": "1.0.0",
+  "key": "K",
+  "cases": [
+    {
+      "id": "fallback-order.english-canonical-parent",
+      "requestedLocale": "en-AU",
+      "fallbackLocale": "en",
+      "catalogs": {
+        "en": {
+          "K": "Translation from en"
+        },
+        "eng-001": {
+          "K": "Translation from eng-001"
+        }
+      },
+      "tiebreakerLocalesByLanguageCode": {
+        "en": [
+          "en",
+          "eng-001"
+        ]
+      },
+      "expected": {
+        "matchedLocale": "eng-001",
+        "matchType": "cldr-fallback",
+        "translation": "Translation from eng-001",
+        "directAttemptedLocales": [
+          "en-AU",
+          "eng-001"
+        ]
+      }
+    },
+    {
+      "id": "fallback-order.english-exact-parent",
+      "requestedLocale": "en-AU",
+      "fallbackLocale": "en",
+      "catalogs": {
+        "eng-001": {
+          "K": "Translation from eng-001"
+        },
+        "en": {
+          "K": "Translation from en"
+        },
+        "en-001": {
+          "K": "Translation from en-001"
+        }
+      },
+      "tiebreakerLocalesByLanguageCode": {
+        "en": [
+          "eng-001",
+          "en",
+          "en-001"
+        ]
+      },
+      "expected": {
+        "matchedLocale": "en-001",
+        "matchType": "cldr-fallback",
+        "translation": "Translation from en-001",
+        "directAttemptedLocales": [
+          "en-AU",
+          "en-001"
+        ]
+      }
+    },
+    {
+      "id": "fallback-order.romanian-canonical-parent",
+      "requestedLocale": "ro-MD-x-test",
+      "fallbackLocale": "ro",
+      "catalogs": {
+        "ro": {
+          "K": "Translation from ro"
+        },
+        "mo-MD": {
+          "K": "Translation from mo-MD"
+        }
+      },
+      "tiebreakerLocalesByLanguageCode": {
+        "ro": [
+          "ro",
+          "mo-MD"
+        ]
+      },
+      "expected": {
+        "matchedLocale": "mo-MD",
+        "matchType": "cldr-fallback",
+        "translation": "Translation from mo-MD",
+        "directAttemptedLocales": [
+          "ro-MD-x-test",
+          "mo-MD"
+        ]
+      }
+    },
+    {
+      "id": "fallback-order.romanian-exact-parent",
+      "requestedLocale": "ro-MD-x-test",
+      "fallbackLocale": "ro",
+      "catalogs": {
+        "mo-MD": {
+          "K": "Translation from mo-MD"
+        },
+        "ro": {
+          "K": "Translation from ro"
+        },
+        "ro-MD": {
+          "K": "Translation from ro-MD"
+        }
+      },
+      "tiebreakerLocalesByLanguageCode": {
+        "ro": [
+          "mo-MD",
+          "ro",
+          "ro-MD"
+        ]
+      },
+      "expected": {
+        "matchedLocale": "ro-MD",
+        "matchType": "cldr-fallback",
+        "translation": "Translation from ro-MD",
+        "directAttemptedLocales": [
+          "ro-MD-x-test",
+          "ro-MD"
+        ]
+      }
+    },
+    {
+      "id": "fallback-order.romanian-alias-tiebreaker",
+      "requestedLocale": "ro-MD-x-test",
+      "fallbackLocale": "ro",
+      "catalogs": {
+        "ro": {
+          "K": "Translation from ro"
+        },
+        "ron-MD": {
+          "K": "Translation from ron-MD"
+        },
+        "mo-MD": {
+          "K": "Translation from mo-MD"
+        }
+      },
+      "tiebreakerLocalesByLanguageCode": {
+        "ro": [
+          "ro",
+          "ron-MD",
+          "mo-MD"
+        ]
+      },
+      "expected": {
+        "matchedLocale": "ron-MD",
+        "matchType": "cldr-fallback",
+        "translation": "Translation from ron-MD",
+        "directAttemptedLocales": [
+          "ro-MD-x-test",
+          "ron-MD"
+        ]
+      }
+    },
+    {
+      "id": "fallback-order.exact-request",
+      "requestedLocale": "en-AU",
+      "fallbackLocale": "en",
+      "catalogs": {
+        "eng-001": {
+          "K": "Translation from eng-001"
+        },
+        "en": {
+          "K": "Translation from en"
+        },
+        "en-AU": {
+          "K": "Translation from en-AU"
+        }
+      },
+      "tiebreakerLocalesByLanguageCode": {
+        "en": [
+          "eng-001",
+          "en",
+          "en-AU"
+        ]
+      },
+      "expected": {
+        "matchedLocale": "en-AU",
+        "matchType": "exact",
+        "translation": "Translation from en-AU",
+        "directAttemptedLocales": [
+          "en-AU"
+        ]
+      }
+    },
+    {
+      "id": "fallback-order.overridden-alias-region",
+      "requestedLocale": "prs-GB",
+      "fallbackLocale": "fr",
+      "catalogs": {
+        "fa": {
+          "K": "Translation from fa"
+        },
+        "fa-AF": {
+          "K": "Translation from fa-AF"
+        },
+        "fr": {
+          "K": "Translation from fr"
+        }
+      },
+      "tiebreakerLocalesByLanguageCode": {
+        "fa": [
+          "fa",
+          "fa-AF"
+        ]
+      },
+      "expected": {
+        "matchedLocale": "fa",
+        "matchType": "cldr-fallback",
+        "translation": "Translation from fa",
+        "directAttemptedLocales": [
+          "prs-GB",
+          "prs",
+          "fa-GB",
+          "fa"
+        ]
+      }
+    },
+    {
+      "id": "fallback-order.default-alias-region",
+      "requestedLocale": "prs",
+      "fallbackLocale": "fr",
+      "catalogs": {
+        "fa": {
+          "K": "Translation from fa"
+        },
+        "fa-AF": {
+          "K": "Translation from fa-AF"
+        },
+        "fr": {
+          "K": "Translation from fr"
+        }
+      },
+      "tiebreakerLocalesByLanguageCode": {
+        "fa": [
+          "fa",
+          "fa-AF"
+        ]
+      },
+      "expected": {
+        "matchedLocale": "fa-AF",
+        "matchType": "canonical",
+        "translation": "Translation from fa-AF",
+        "directAttemptedLocales": [
+          "fa-AF"
+        ]
+      }
+    },
+    {
+      "id": "fallback-order.overridden-alias-script",
+      "requestedLocale": "sh-Cyrl-RS",
+      "fallbackLocale": "en",
+      "catalogs": {
+        "sr-Latn": {
+          "K": "Translation from sr-Latn"
+        },
+        "sr": {
+          "K": "Translation from sr"
+        },
+        "en": {
+          "K": "Translation from en"
+        }
+      },
+      "tiebreakerLocalesByLanguageCode": {
+        "sr": [
+          "sr-Latn",
+          "sr"
+        ]
+      },
+      "expected": {
+        "matchedLocale": "sr",
+        "matchType": "cldr-fallback",
+        "translation": "Translation from sr",
+        "directAttemptedLocales": [
+          "sh-Cyrl-RS",
+          "sh-Cyrl",
+          "sr-Cyrl-RS",
+          "sr-Cyrl",
+          "sr"
+        ]
+      }
+    },
+    {
+      "id": "fallback-order.default-alias-script",
+      "requestedLocale": "sh",
+      "fallbackLocale": "en",
+      "catalogs": {
+        "sr-Latn": {
+          "K": "Translation from sr-Latn"
+        },
+        "sr": {
+          "K": "Translation from sr"
+        },
+        "en": {
+          "K": "Translation from en"
+        }
+      },
+      "tiebreakerLocalesByLanguageCode": {
+        "sr": [
+          "sr-Latn",
+          "sr"
+        ]
+      },
+      "expected": {
+        "matchedLocale": "sr-Latn",
+        "matchType": "canonical",
+        "translation": "Translation from sr-Latn",
+        "directAttemptedLocales": [
+          "sr-Latn"
+        ]
+      }
+    },
+    {
+      "id": "fallback-order.raw-exact-ancestor",
+      "requestedLocale": "prs-GB",
+      "fallbackLocale": "fr",
+      "catalogs": {
+        "fa": {
+          "K": "Translation from fa"
+        },
+        "fa-AF": {
+          "K": "Translation from fa-AF"
+        },
+        "prs": {
+          "K": "Translation from prs"
+        },
+        "fr": {
+          "K": "Translation from fr"
+        }
+      },
+      "tiebreakerLocalesByLanguageCode": {
+        "fa": [
+          "fa",
+          "fa-AF",
+          "prs"
+        ]
+      },
+      "expected": {
+        "matchedLocale": "prs",
+        "matchType": "cldr-fallback",
+        "translation": "Translation from prs",
+        "directAttemptedLocales": [
+          "prs-GB",
+          "prs"
+        ]
+      }
+    }
+  ]
+}

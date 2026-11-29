@@ -29,7 +29,7 @@ android {
 
 dependencies {
     // Build the sibling Maven project first; test exactly the distributed JAR.
-    implementation(files("../../../target/lokalized-3.1.2.jar"))
+    implementation(files("../../../target/lokalized-3.1.3.jar"))
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

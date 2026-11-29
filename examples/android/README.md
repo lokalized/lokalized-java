@@ -1,6 +1,6 @@
 # Android example and compatibility checks
 
-This application uses the same `com.lokalized:lokalized:3.1.2` JAR as desktop Java.
+This application uses the same `com.lokalized:lokalized:3.1.3` JAR as desktop Java.
 Android 8.0/API 26 is the minimum; `Locale.LanguageRange` and named regular-expression
 groups require it. No additional runtime dependencies or core library desugaring
 configuration are required.
@@ -21,7 +21,7 @@ cd examples/android
 
 The wrapper downloads checksum-pinned Gradle 8.11.1. Use JDK 17 for the Android commands. Set `ANDROID_HOME` to your SDK
 or create an ignored `local.properties` with `sdk.dir=/absolute/path/to/sdk`.
-The example intentionally consumes `target/lokalized-3.1.2.jar` rather than downloaded
+The example intentionally consumes `target/lokalized-3.1.3.jar` rather than downloaded
 release artifacts, so compatibility checks exercise the current library build.
 Its release variant uses debug signing solely for local/CI compatibility tests.
 

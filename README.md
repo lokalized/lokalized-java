@@ -76,7 +76,7 @@ Similarly-flavored commercially-friendly OSS libraries are available.
 <dependency>
   <groupId>com.lokalized</groupId>
   <artifactId>lokalized</artifactId>
-  <version>3.1.2</version>
+  <version>3.1.3</version>
 </dependency>
 ```
 
@@ -87,7 +87,7 @@ The Lokalized Java artifact supports Android 8.0 (API 26) and later. See the
 
 ## Direct Download
 
-If you don't use Maven or Gradle, you can drop [**lokalized-3.1.2.jar**](https://repo1.maven.org/maven2/com/lokalized/lokalized/3.1.2/lokalized-3.1.2.jar) directly into your project. No other dependencies are required.
+If you don't use Maven or Gradle, you can drop [**lokalized-3.1.3.jar**](https://repo1.maven.org/maven2/com/lokalized/lokalized/3.1.3/lokalized-3.1.3.jar) directly into your project. No other dependencies are required.
 
 ## Getting Started
 
@@ -305,6 +305,11 @@ Strings strings = Strings.withFallbackLocale(FALLBACK_LOCALE)
 
 * An exact language tag from a localized strings file wins before a CLDR-canonical-equivalent tag; deprecated and legacy aliases are then considered
 * CLDR parent locales are considered before looser language-only matches. For example, `en-AU` can prefer a configured `en-001` file before `en`
+* Among likely-script matches, a catalog preserving the requested subtags has priority. With `zh-TW` and `zh-Hant-HK` loaded, a direct lookup for `zh-HK` tries `zh-Hant-HK` first and can still obtain a missing key from `zh-TW`
+* Pass the list from `strings.parseLanguageRanges(header)` directly to `matchFor` or `TranslationOptions.forLanguageRanges` to keep each generated alias at its originating header preference. For example, `iw-GB` selects `he-GB` ahead of `he`. A newly constructed list, including `new ArrayList<>(parsed)`, supplies independent preferences. This also applies to lists produced by the JDK's own parser. From 3.1.3 onward, serializing a `LocaleMatchResult` preserves this distinction when its `getRequestedLanguageRanges()` list is used again. Results written by older versions contain independent ranges
+* Since 3.1.3, negotiation and direct message lookup both check each parent for an exact tag, then for canonical-equivalent catalogs, before advancing to the next parent. For `en-AU`, `eng-001` (equivalent to `en-001`) therefore precedes `en`. An exact `en-001` file takes precedence when present
+* When several loaded catalogs are canonical equivalents of the request, their configured tiebreaker order also applies to spellings recognized as IANA aliases. With `ron-MD` before `mo-MD`, a request for `ro-MD` selects `ron-MD`. A loaded `ro-MD` takes precedence over both. A recognized spelling that materializes as a loaded Java locale also keeps its exact catalog. With `zh` before `cmn`, both `zh-cmn` and `zh-guoyu` select `cmn`
+* Parent aliases preserve the original request's explicit region and script. With `fa` and `fa-AF` files, `prs-GB` selects `fa` and bare `prs` selects `fa-AF`. An actual `prs` file remains eligible as an exact parent
 * Matching is script-aware when CLDR likely-subtag data can infer a script. For example, `zh-TW` can match `zh-Hant`, and `sr-Latn` is distinct from `sr-Cyrl`
 * The Norwegian macrolanguage tag `no` and Norwegian Bokmål tag `nb` bridge to each other as a compatibility fallback; exact files still win first
 * If multiple supported files share the same language and no exact, parent, or script-aware match resolves the request, [`tiebreakerLocalesByLanguageCode(...)`](https://javadoc.lokalized.com/com/lokalized/Strings.Builder.html#tiebreakerLocalesByLanguageCode(java.util.Map)) controls which locale wins
@@ -2613,7 +2618,7 @@ Lokalized was created by [Mark Allen](https://www.revetkn.com). Development is s
 
 ## Android Integration
 
-Use `com.lokalized:lokalized:3.1.2` in your Android application. Set `minSdk` to 26
+Use `com.lokalized:lokalized:3.1.3` in your Android application. Set `minSdk` to 26
 or higher. No additional runtime dependencies or core library desugaring configuration
 are required.
 
@@ -2622,7 +2627,7 @@ android {
     defaultConfig { minSdk = 26 }
 }
 dependencies {
-    implementation("com.lokalized:lokalized:3.1.2")
+    implementation("com.lokalized:lokalized:3.1.3")
 }
 ```
 
