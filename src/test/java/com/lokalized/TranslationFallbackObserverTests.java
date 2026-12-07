@@ -88,6 +88,70 @@ public class TranslationFallbackObserverTests {
 	}
 
 	@Test
+	public void compatibilityLocalesReachTheFallbackAndReportGenuineMissesWithOrWithoutAnObserver() {
+		for (List<String> tags : List.of(
+				List.of("ja-JP-u-ca-japanese-x-lvariant-JP", "ja-JP-u-ca-japanese-x-lvariant",
+						"ja-JP-u-ca-japanese", "ja-JP-u-ca", "ja-JP", "ja", "fr"),
+				List.of("th-TH-u-nu-thai-x-lvariant-TH", "th-TH-u-nu-thai-x-lvariant",
+						"th-TH-u-nu-thai", "th-TH-u-nu", "th-TH", "th", "fr"),
+				List.of("en-US-POSIX", "en-US", "en", "fr"))) {
+			List<Locale> expected = new ArrayList<>();
+			for (String tag : tags)
+				expected.add(Locale.forLanguageTag(tag));
+
+			for (boolean observed : List.of(false, true)) {
+				List<Locale> policyCalls = new ArrayList<>();
+				List<TranslationFailure> failures = new ArrayList<>();
+				List<TranslationFallbackEvent> events = new ArrayList<>();
+				Strings strings = Strings.withFallbackLocale(FRENCH)
+						.localizedStringSupplier(() -> Map.of(FRENCH, List.of(text("hello", "bonjour"))))
+						.localeSupplier(matcher -> expected.get(0))
+						.translationFallbackObserver(observed ? events::add : null)
+						.translationFallbackPolicy((reason, attempted, cause) -> {
+							policyCalls.add(attempted);
+							return true;
+						}).translationFailureHandler(TranslationFailureHandler.returnKey(failures::add))
+						.build();
+
+				TranslationResult translated = strings.getResult("hello");
+				assertEquals("bonjour", translated.getTranslation());
+				assertEquals(expected, translated.getAttemptedLocales());
+				assertEquals(FRENCH, translated.getResolvedLocale().get());
+				assertEquals(expected.subList(0, expected.size() - 1), policyCalls);
+				assertTrue(failures.isEmpty());
+				assertEquals(observed ? 1 : 0, events.size());
+				if (observed)
+					assertEquals(expected, events.get(0).getAttemptedLocales());
+
+				policyCalls.clear();
+				assertEquals("missing Ada", strings.get("missing {{name}}", Map.of("name", "Ada")));
+				assertEquals(expected.subList(0, expected.size() - 1), policyCalls);
+				assertEquals(1, failures.size());
+				assertEquals(TranslationFailureReason.MISSING_TRANSLATION, failures.get(0).getReason());
+				assertEquals(expected, failures.get(0).getAttemptedLocales());
+				assertEquals(observed ? 1 : 0, events.size());
+			}
+		}
+	}
+
+	@Test
+	public void differentlyCasedVariantSelectsTheExactLoadedTagBeforeAnEquivalentLocale() {
+		Locale loaded = Locale.forLanguageTag("en-US-posix");
+		Locale equivalent = Locale.forLanguageTag("eng-US-posix");
+		Strings strings = Strings.withFallbackLocale(FRENCH)
+				.localizedStringSupplier(() -> Map.of(
+						loaded, List.of(text("hello", "exact")),
+						equivalent, List.of(text("hello", "equivalent")),
+						FRENCH, List.of()))
+				.tiebreakerLocalesByLanguageCode(Map.of("en", List.of(equivalent, loaded)))
+				.localeSupplier(matcher -> Locale.forLanguageTag("en-US-x-lvariant-POSIX"))
+				.build();
+		TranslationResult translated = strings.getResult("hello");
+		assertEquals("exact", translated.getTranslation());
+		assertEquals(List.of(loaded), translated.getAttemptedLocales());
+	}
+
+	@Test
 	public void firstCandidateAndFinalFailuresDoNotNotifyTheObserver() {
 		AtomicInteger observations = new AtomicInteger();
 		Strings strings = fixture().translationFallbackObserver(translationFallbackEvent -> observations.incrementAndGet()).build();

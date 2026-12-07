@@ -133,6 +133,8 @@ class DefaultStrings implements Strings {
 	 */
 	@NonNull
 	private final List<@NonNull Locale> sortedSupportedLocales;
+	@NonNull
+	private final Map<@NonNull String, @NonNull Locale> supportedLocalesByLanguageTag;
 	/**
 	 * Matching-invariant facts about each supported locale, indexed in parallel with {@link #sortedSupportedLocales}.
 	 * <p>
@@ -601,6 +603,7 @@ class DefaultStrings implements Strings {
 		}
 
 		this.sortedSupportedLocales = Collections.unmodifiableList(sortedSupportedLocales);
+		this.supportedLocalesByLanguageTag = Collections.unmodifiableMap(localesByLanguageTag);
 		this.supportedLocaleStatics = Collections.unmodifiableList(supportedLocaleStatics);
 		this.supportedLocaleIndicesByLocale = Collections.unmodifiableMap(supportedLocaleIndicesByLocale);
 
@@ -2628,18 +2631,19 @@ class DefaultStrings implements Strings {
 				});
 		candidates.add(getFallbackLocale());
 
-		Map<@NonNull Locale, @NonNull LocaleFallbackCandidate> candidatesByAttemptedLocale = new LinkedHashMap<>();
+		Map<@NonNull String, @NonNull LocaleFallbackCandidate> candidatesByLanguageTag = new LinkedHashMap<>();
 
 		for (Locale candidate : candidates) {
 			@Nullable LocalizedStringsMatch localizedStringsMatch = localizedStringsFor(candidate, canonicalFallbackTags);
 			Locale attemptedLocale = localizedStringsMatch == null ? candidate : localizedStringsMatch.getLocale();
 			@Nullable Map<@NonNull String, @NonNull LocalizedString> localizedStrings =
 					localizedStringsMatch == null ? null : localizedStringsMatch.getLocalizedStrings();
-			candidatesByAttemptedLocale.putIfAbsent(attemptedLocale,
+			// Locale.equals is case-sensitive for variants. Public attempt identities use BCP 47 tags.
+			candidatesByLanguageTag.putIfAbsent(attemptedLocale.toLanguageTag().toLowerCase(Locale.ROOT),
 					new LocaleFallbackCandidate(attemptedLocale, localizedStrings));
 		}
 
-		return new ArrayList<>(candidatesByAttemptedLocale.values());
+		return new ArrayList<>(candidatesByLanguageTag.values());
 	}
 
 	@Nullable
@@ -2648,10 +2652,10 @@ class DefaultStrings implements Strings {
 		requireNonNull(locale);
 		requireNonNull(canonicalFallbackTags);
 
-		@Nullable Map<@NonNull String, @NonNull LocalizedString> localizedStrings = getLocalizedStringsByKeyByLocale().get(locale);
+		@Nullable Locale exact = supportedLocalesByLanguageTag.get(locale.toLanguageTag().toLowerCase(Locale.ROOT));
 
-		if (localizedStrings != null)
-			return new LocalizedStringsMatch(locale, localizedStrings);
+		if (exact != null)
+			return new LocalizedStringsMatch(exact, requireNonNull(getLocalizedStringsByKeyByLocale().get(exact)));
 
 		if (!canonicalFallbackTags.contains(CldrLocaleData.canonicalLanguageTag(locale.toLanguageTag())))
 			return null;

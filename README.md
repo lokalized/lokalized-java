@@ -507,7 +507,9 @@ for that call. Lokalized still applies the same matching, tiebreakers, and fallb
 using the preference you supplied.
 
 A per-call fallback observer replaces the instance observer. An omitted or null observer inherits the instance
-observer; supply a no-op observer to suppress its effects for one lookup.
+observer; supply a no-op observer to suppress its effects for one lookup. The observer sees the
+same fallback attempts as the underlying lookup. Each language tag is attempted at most once, including for JDK
+compatibility locales such as `ja-JP-u-ca-japanese-x-lvariant-JP`.
 
 ## Runtime Safety Limits
 

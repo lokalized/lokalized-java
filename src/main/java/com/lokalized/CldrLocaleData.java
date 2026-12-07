@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IllformedLocaleException;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -140,9 +141,21 @@ final class CldrLocaleData {
 
     LinkedHashSet<@NonNull Locale> candidateLocales = new LinkedHashSet<>();
 
-    for (String candidateTag : candidateTags)
-      if (!ROOT_PARENT.equals(candidateTag))
-        candidateLocales.add(localeForTag(candidateTag));
+    for (String candidateTag : candidateTags) {
+      if (ROOT_PARENT.equals(candidateTag)) continue;
+
+      Locale candidate = localeForTag(candidateTag);
+      // forLanguageTag lifts x-lvariant into the legacy variant field. For example, CLDR's
+      // lowercase spelling of ja_JP_JP produces ja_JP_jp, which the JDK cannot rebuild.
+      if (!candidate.getVariant().isEmpty()) {
+        try {
+          new Locale.Builder().setLocale(candidate);
+        } catch (IllformedLocaleException e) {
+          continue;
+        }
+      }
+      candidateLocales.add(candidate);
+    }
 
     return Collections.unmodifiableList(new ArrayList<>(candidateLocales));
   }

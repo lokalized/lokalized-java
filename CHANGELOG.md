@@ -2,10 +2,15 @@
 
 All notable changes to Lokalized will be documented in this file.
 
-## 3.1.3 - 2026-11-28
+## 3.1.3 - 2026-12-07
 
 ### Fixed
 
+- Japanese and Thai JDK compatibility locales and case variants such as
+  `en-US-POSIX` now reach available fallback translations. When every locale
+  misses, the configured failure handler can return the interpolated key.
+  The lookup tries each language tag once, with the same attempts whether
+  a fallback observer is installed or omitted.
 - Locale negotiation and direct message lookup now agree on the nearest available
   parent catalog. For example, an `en-AU` request with `eng-001` and `en` catalogs
   selects `eng-001` on both paths. An exact `en-001` catalog takes precedence
