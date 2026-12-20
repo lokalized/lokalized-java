@@ -44,7 +44,22 @@ jobs:
         with:
           distribution: ${{ matrix.distribution }}
           java-version: ${{ matrix.jdk }}
-          cache: maven
+          cache-jdk: true
+
+      # JDK 17+ adds dependencies from the schema-validation-tests profile.
+      - &maven-path
+        name: Locate Maven repository
+        id: maven
+        run: printf 'repository=%s\n' "$HOME/.m2/repository" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Maven dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.maven.outputs.repository }}
+          key: ci-maven-${{ runner.os }}-${{ runner.arch }}-verify-${{ (matrix.jdk == '9' || matrix.jdk == '11') && 'legacy' || 'schema' }}-${{ hashFiles('pom.xml', '.mvn/**') }}
+          restore-keys: |
+            ci-maven-${{ runner.os }}-${{ runner.arch }}-verify-${{ (matrix.jdk == '9' || matrix.jdk == '11') && 'legacy' || 'schema' }}-
+            setup-java-${{ runner.os }}-x64-maven-
 
       # Exercise compilation and tests on every supported runtime without requiring historical
       # doclets to consume the current external Javadoc links.
@@ -72,7 +87,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
+          cache-jdk: true
+
+      # Reuse the JDK 17+ verify cache without writing it from the emulator matrix.
+      - *maven-path
+
+      - name: Restore Maven dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.maven.outputs.repository }}
+          key: ci-maven-${{ runner.os }}-${{ runner.arch }}-verify-schema-${{ hashFiles('pom.xml', '.mvn/**') }}
+          restore-keys: |
+            ci-maven-${{ runner.os }}-${{ runner.arch }}-verify-schema-
+            setup-java-${{ runner.os }}-x64-maven-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
@@ -104,7 +131,19 @@ jobs:
         with:
           distribution: oracle
           java-version: '26'
-          cache: maven
+          cache-jdk: true
+
+      - *maven-path
+
+      - name: Cache Maven dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.maven.outputs.repository }}
+          key: ci-maven-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('pom.xml', '.mvn/**') }}
+          restore-keys: |
+            ci-maven-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
+            ci-maven-${{ runner.os }}-${{ runner.arch }}-verify-schema-
+            setup-java-${{ runner.os }}-x64-maven-
 
       - name: Verify Javadocs
         run: mvn -B -ntp -Dmaven.javadoc.failOnWarnings=true verify
