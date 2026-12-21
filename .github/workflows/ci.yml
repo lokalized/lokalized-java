@@ -111,6 +111,9 @@ jobs:
     needs: test-17
     name: Android API ${{ matrix.api }} (${{ matrix.variant }})
     runs-on: ubuntu-24.04
+    # Prefer Google's Maven Central mirror on shared runners, including for the plugin classpath.
+    env:
+      LOKALIZED_MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
     strategy:
       fail-fast: false
       matrix:
@@ -131,9 +134,9 @@ jobs:
           path: target
           digest-mismatch: error
 
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
+      - name: Cache Gradle dependencies and the wrapper distribution
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
