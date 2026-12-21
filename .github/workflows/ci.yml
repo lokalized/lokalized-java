@@ -27,8 +27,6 @@ jobs:
             distribution: zulu
           - jdk: '11'
             distribution: corretto
-          - jdk: '17'
-            distribution: corretto
           - jdk: '21'
             distribution: corretto
           - jdk: '25'
@@ -36,10 +34,12 @@ jobs:
           - jdk: '26'
             distribution: oracle
     steps:
-      - name: Check out
+      - &checkout
+        name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up JDK ${{ matrix.jdk }}
+      - &setup-java
+        name: Set up JDK ${{ matrix.jdk }}
         uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
         with:
           distribution: ${{ matrix.distribution }}
@@ -50,20 +50,26 @@ jobs:
       - &maven-path
         name: Locate Maven repository
         id: maven
-        run: printf 'repository=%s\n' "$HOME/.m2/repository" >> "$GITHUB_OUTPUT"
+        # Maven upgrades can change default lifecycle plugins without a POM edit.
+        run: |
+          printf 'repository=%s\n' "$HOME/.m2/repository" >> "$GITHUB_OUTPUT"
+          mvn -B --version | awk '/^Apache Maven / { print "version=" $3 }' >> "$GITHUB_OUTPUT"
 
-      - name: Cache Maven dependencies
+      - &verify-dependencies
+        name: Cache Maven dependencies
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.maven.outputs.repository }}
-          key: ci-maven-${{ runner.os }}-${{ runner.arch }}-verify-${{ (matrix.jdk == '9' || matrix.jdk == '11') && 'legacy' || 'schema' }}-${{ hashFiles('pom.xml', '.mvn/**') }}
+          key: ci-maven-${{ runner.os }}-${{ runner.arch }}-verify-${{ (matrix.jdk == '9' || matrix.jdk == '11') && 'legacy' || 'schema' }}-${{ steps.maven.outputs.version }}-${{ hashFiles('pom.xml', '.mvn/**') }}
           restore-keys: |
+            ci-maven-${{ runner.os }}-${{ runner.arch }}-verify-${{ (matrix.jdk == '9' || matrix.jdk == '11') && 'legacy' || 'schema' }}-${{ steps.maven.outputs.version }}-
             ci-maven-${{ runner.os }}-${{ runner.arch }}-verify-${{ (matrix.jdk == '9' || matrix.jdk == '11') && 'legacy' || 'schema' }}-
             setup-java-${{ runner.os }}-x64-maven-
 
       # Exercise compilation and tests on every supported runtime without requiring historical
       # doclets to consume the current external Javadoc links.
-      - name: Verify
+      - &verify
+        name: Verify
         run: mvn -B -ntp -Dmaven.javadoc.skip=true verify
 
       # JAVA_TOOL_OPTIONS reaches Surefire's forked test JVM at startup; a Maven user property alone does not.
@@ -73,7 +79,36 @@ jobs:
           JAVA_TOOL_OPTIONS: -Duser.language=ar -Duser.country=EG
         run: mvn -B -ntp -Dmaven.javadoc.skip=true verify
 
+  # Keep the Android jobs independent of failures on unrelated JDKs.
+  test-17:
+    name: Test (JDK ${{ matrix.jdk }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - jdk: '17'
+            distribution: corretto
+    steps:
+      - *checkout
+      - *setup-java
+      - *maven-path
+      - *verify-dependencies
+      - *verify
+
+      - name: Share the verified library with this run's Android tests
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: android-library
+          path: |
+            target/lokalized-*.jar
+            !target/lokalized-*-sources.jar
+            !target/lokalized-*-javadoc.jar
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
   android:
+    needs: test-17
     name: Android API ${{ matrix.api }} (${{ matrix.variant }})
     runs-on: ubuntu-24.04
     strategy:
@@ -82,29 +117,23 @@ jobs:
         api: [26, 35]
         variant: [debug, release]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - *checkout
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6
         with:
           distribution: temurin
           java-version: '17'
           cache-jdk: true
 
-      # Reuse the JDK 17+ verify cache without writing it from the emulator matrix.
-      - *maven-path
-
-      - name: Restore Maven dependencies
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Download the verified JDK 17 library
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          path: ${{ steps.maven.outputs.repository }}
-          key: ci-maven-${{ runner.os }}-${{ runner.arch }}-verify-schema-${{ hashFiles('pom.xml', '.mvn/**') }}
-          restore-keys: |
-            ci-maven-${{ runner.os }}-${{ runner.arch }}-verify-schema-
-            setup-java-${{ runner.os }}-x64-maven-
+          name: android-library
+          path: target
+          digest-mismatch: error
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
-      - name: Package the Java artifact
-        run: mvn -B -ntp -Dmaven.javadoc.skip=true verify
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -123,8 +152,7 @@ jobs:
     name: Javadoc (JDK 26)
     runs-on: ubuntu-latest
     steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - *checkout
 
       - name: Set up JDK 26
         uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
@@ -139,8 +167,9 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.maven.outputs.repository }}
-          key: ci-maven-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('pom.xml', '.mvn/**') }}
+          key: ci-maven-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ steps.maven.outputs.version }}-${{ hashFiles('pom.xml', '.mvn/**') }}
           restore-keys: |
+            ci-maven-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ steps.maven.outputs.version }}-
             ci-maven-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
             ci-maven-${{ runner.os }}-${{ runner.arch }}-verify-schema-
             setup-java-${{ runner.os }}-x64-maven-

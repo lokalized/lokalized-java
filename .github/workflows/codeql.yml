@@ -38,14 +38,18 @@ jobs:
       # Compilation only needs a subset of the test dependencies. Leave the test cache read-only.
       - name: Locate Maven repository
         id: maven
-        run: printf 'repository=%s\n' "$HOME/.m2/repository" >> "$GITHUB_OUTPUT"
+        # Maven upgrades can change default lifecycle plugins without a POM edit.
+        run: |
+          printf 'repository=%s\n' "$HOME/.m2/repository" >> "$GITHUB_OUTPUT"
+          mvn -B --version | awk '/^Apache Maven / { print "version=" $3 }' >> "$GITHUB_OUTPUT"
 
       - name: Restore Maven dependencies
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.maven.outputs.repository }}
-          key: ci-maven-${{ runner.os }}-${{ runner.arch }}-verify-schema-${{ hashFiles('pom.xml', '.mvn/**') }}
+          key: ci-maven-${{ runner.os }}-${{ runner.arch }}-verify-schema-${{ steps.maven.outputs.version }}-${{ hashFiles('pom.xml', '.mvn/**') }}
           restore-keys: |
+            ci-maven-${{ runner.os }}-${{ runner.arch }}-verify-schema-${{ steps.maven.outputs.version }}-
             ci-maven-${{ runner.os }}-${{ runner.arch }}-verify-schema-
             setup-java-${{ runner.os }}-x64-maven-
 
